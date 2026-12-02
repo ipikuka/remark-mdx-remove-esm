@@ -84,4 +84,52 @@ describe("remark-mdx-remove-esm", () => {
       export const b = 1;"
     `);
   });
+
+  // ******************************************
+  it("removes only selected statements from a mixed ESM block while preserving intermediate comments", async () => {
+    const input = dedent`
+      import x from "y";
+      // Page metadata
+      export const meta = {
+        // Page title
+        title: "T",
+      };
+      // Additional import
+      import z from "w";
+      // Default export
+      export default meta;
+      // Re-export
+      export * from "v";
+      // End of ESM block
+
+      Hi
+    `;
+
+    expect(String(await process(input, "import"))).toMatchInlineSnapshot(`
+      "export const meta = {
+        // Page title
+        title: "T",
+      };
+      // Additional import
+      // Default export
+      export default meta;
+      // Re-export
+      export * from "v";
+      <p>Hi</p>"
+    `);
+
+    expect(String(await process(input, "export"))).toMatchInlineSnapshot(`
+      "import x from "y";
+      // Page metadata
+      // Additional import
+      import z from "w";
+      <p>Hi</p>"
+    `);
+
+    expect(String(await process(input))).toMatchInlineSnapshot(`"<p>Hi</p>"`);
+
+    expect(String(await process(input, ["import", "export"]))).toMatchInlineSnapshot(
+      `"<p>Hi</p>"`,
+    );
+  });
 });
