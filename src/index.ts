@@ -45,6 +45,18 @@ const RemarkMdxRemoveEsm: Plugin<[MdxRemoveEsmOptions?], Root> = (options) => {
   }
 
   function removeStatements(specifier: MdxEsmSpecifier) {
+    const shouldRemove = (type: string): boolean => {
+      if (specifier === "import") {
+        return type === "ImportDeclaration";
+      }
+
+      return (
+        type === "ExportNamedDeclaration" ||
+        type === "ExportDefaultDeclaration" ||
+        type === "ExportAllDeclaration"
+      );
+    };
+
     return (tree: Root): undefined => {
       remove(tree, (node) => {
         // type predicate
@@ -57,17 +69,12 @@ const RemarkMdxRemoveEsm: Plugin<[MdxRemoveEsmOptions?], Root> = (options) => {
 
         if (!estree || !estree.body.length) return;
 
-        const remaining = estree.body.filter(({ type }) => {
-          if (specifier === "import") {
-            return type !== "ImportDeclaration";
-          }
+        // fast path for single-statement ESM nodes
+        if (estree.body.length === 1) {
+          return shouldRemove(estree.body[0].type);
+        }
 
-          return (
-            type !== "ExportNamedDeclaration" &&
-            type !== "ExportDefaultDeclaration" &&
-            type !== "ExportAllDeclaration"
-          );
-        });
+        const remaining = estree.body.filter(({ type }) => !shouldRemove(type));
 
         // remove the entire node if no statement remains
         if (!remaining.length) return true;
@@ -95,7 +102,7 @@ const RemarkMdxRemoveEsm: Plugin<[MdxRemoveEsmOptions?], Root> = (options) => {
 
         for (const statement of estree.body) {
           // skip statements that should be preserved
-          if (remaining.includes(statement)) continue;
+          if (!shouldRemove(statement.type)) continue;
 
           const range = statement.range;
 
