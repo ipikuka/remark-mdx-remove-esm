@@ -86,6 +86,31 @@ describe("remark-mdx-remove-esm", () => {
   });
 
   // ******************************************
+  it("handles multi-statement ESM blocks containing only imports or only exports", async () => {
+    const input = dedent`
+      import x from "y";
+      import z from "w";
+
+      Hi
+
+      export const a = 1;
+      export const b = 2;
+    `;
+
+    expect(String(await process(input, "import"))).toMatchInlineSnapshot(`
+      "<p>Hi</p>
+      export const a = 1;
+      export const b = 2;"
+    `);
+
+    expect(String(await process(input, "export"))).toMatchInlineSnapshot(`
+      "import x from "y";
+      import z from "w";
+      <p>Hi</p>"
+    `);
+  });
+
+  // ******************************************
   it("removes only selected statements from a mixed ESM block while preserving intermediate comments", async () => {
     const input = dedent`
       import x from "y";
