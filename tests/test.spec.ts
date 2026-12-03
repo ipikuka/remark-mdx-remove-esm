@@ -185,7 +185,13 @@ describe("remark-mdx-remove-esm", () => {
       throw new Error("Expected an mdxjsEsm node");
     }
 
-    const estree = node.data!.estree!;
+    const { data, position } = node;
+
+    if (!data?.estree || !position) {
+      throw new Error("Expected ESTree and position metadata");
+    }
+
+    const estree = data.estree;
 
     switch (scenario) {
       case "missing data":
@@ -193,7 +199,7 @@ describe("remark-mdx-remove-esm", () => {
         break;
 
       case "missing estree":
-        delete node.data!.estree;
+        delete data.estree;
         break;
 
       case "empty estree body":
@@ -205,7 +211,7 @@ describe("remark-mdx-remove-esm", () => {
         break;
 
       case "missing offset":
-        delete node.position!.start.offset;
+        delete position.start.offset;
         break;
 
       case "missing first range":
