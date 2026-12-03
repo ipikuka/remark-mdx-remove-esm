@@ -8,6 +8,11 @@ import type { VFileCompatible, VFile } from "vfile";
 
 import plugin, { type MdxRemoveEsmOptions } from "../../src/index.js";
 
+export const compilerCreatorMdast = (options?: MdxRemoveEsmOptions) =>
+  unified().use(remarkParse).use(remarkMdx).use(gfm).use(plugin, options);
+
+/************************************************************ */
+
 const compilerCreator = (options?: MdxRemoveEsmOptions) =>
   unified()
     .use(remarkParse)

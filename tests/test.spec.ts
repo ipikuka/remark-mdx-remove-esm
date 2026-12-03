@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import dedent from "dedent";
 
-import { process } from "./util/index.js";
+import { process, compilerCreatorMdast } from "./util/index.js";
 
 const source = dedent`
   import x from "y";
@@ -131,5 +131,98 @@ describe("remark-mdx-remove-esm", () => {
     expect(String(await process(input, ["import", "export"]))).toMatchInlineSnapshot(
       `"<p>Hi</p>"`,
     );
+  });
+
+  // ******************************************
+  it.each([
+    [
+      'export const a = 1; import x from "y"; export const b = 2;',
+      "export const a = 1;  export const b = 2;",
+    ],
+    [
+      'export const a = 1;\nimport x from "y"; export const b = 2;',
+      "export const a = 1;\n export const b = 2;",
+    ],
+  ])("removes inline ESM statements without removing adjacent content", (input, expected) => {
+    const p = compilerCreatorMdast("import");
+    const tree = p.runSync(p.parse(input));
+    const node = tree.children[0];
+
+    if (node.type !== "mdxjsEsm") {
+      throw new Error("Expected an mdxjsEsm node");
+    }
+
+    expect(node.value).toBe(expected);
+
+    expect(node.data?.estree?.body.map(({ type }) => type)).toEqual([
+      "ExportNamedDeclaration",
+      "ExportNamedDeclaration",
+    ]);
+  });
+
+  // ****************************************** for test coverage
+  it.each([
+    "missing data",
+    "missing estree",
+    "empty estree body",
+    "missing position",
+    "missing offset",
+    "missing first range",
+    "missing last range",
+    "missing removed statement range",
+  ])("preserves mixed ESM nodes with %s", (scenario) => {
+    const input = dedent`
+      export const a = 1;
+      import x from "y";
+      export const b = 2;
+    `;
+
+    const p = compilerCreatorMdast("import");
+    const tree = p.parse(input);
+    const node = tree.children[0];
+
+    if (node.type !== "mdxjsEsm") {
+      throw new Error("Expected an mdxjsEsm node");
+    }
+
+    const estree = node.data!.estree!;
+
+    switch (scenario) {
+      case "missing data":
+        delete node.data;
+        break;
+
+      case "missing estree":
+        delete node.data!.estree;
+        break;
+
+      case "empty estree body":
+        estree.body = [];
+        break;
+
+      case "missing position":
+        delete node.position;
+        break;
+
+      case "missing offset":
+        delete node.position!.start.offset;
+        break;
+
+      case "missing first range":
+        delete estree.body[0].range;
+        break;
+
+      case "missing last range":
+        delete estree.body[2].range;
+        break;
+
+      case "missing removed statement range":
+        delete estree.body[1].range;
+        break;
+    }
+
+    const original = structuredClone(tree);
+
+    expect(p.runSync(tree)).toEqual(original);
   });
 });
